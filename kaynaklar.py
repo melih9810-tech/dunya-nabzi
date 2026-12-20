@@ -45,7 +45,8 @@ def parse_json(raw):
     if not txt:
         raise ValueError("sunucu boş yanıt döndü (yoğun olabilir, birazdan tekrar denenecek)")
     if txt[0] not in "{[":
-        m = re.search(r"<title>(.*?)</title>", txt, re.I | re.S) or re.search(r"<p>(.*?)</p>", txt, re.I | re.S)
+        m = (re.search(r"<strong[^>]*>\s*Error\s*</strong>\s*:?\s*(.*?)</p>", txt, re.I | re.S)      # Overpass hata açıklaması
+             or re.search(r"<title>(.*?)</title>", txt, re.I | re.S) or re.search(r"<p>(.*?)</p>", txt, re.I | re.S))
         msg = " ".join(re.sub(r"<[^>]+>", " ", m.group(1) if m else txt[:160]).split())
         raise ValueError("JSON yerine hata sayfası döndü: " + html.unescape(msg)[:140])
     return json.loads(txt)

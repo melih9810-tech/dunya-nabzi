@@ -185,6 +185,7 @@ OSM_Q = {
 }
 _osm_cache = {}
 _osm_lock = threading.Lock()
+_op_sem = threading.Semaphore(1)
 
 
 def osm(kind, s, w, n, e):
@@ -192,7 +193,7 @@ def osm(kind, s, w, n, e):
     if kind not in OSM_Q:
         raise ValueError("bilinmeyen tür")
     s, w, n, e = (round(v * 2) / 2 for v in (s, w, n, e))
-    if (n - s) * (e - w) > 80:
+    if (n - s) * (e - w) > 40:
         raise ValueError("Alan çok geniş – daha fazla yakınlaş")
     key = (kind, s, w, n, e)
     with _osm_lock:
@@ -201,7 +202,21 @@ def osm(kind, s, w, n, e):
             return c[1]
     b = f"{s},{w},{n},{e}"
     geom = "out geom 400;" if kind == "boru" else "out center 600;"
-    q = f"[out:json][timeout:40];({OSM_Q[kind].format(b=b)});{geom}"
+    q = f"[out:json][timeout:25];({OSM_Q[kind].format(b=b)});{geom}"
+    errs, d = [], None
+    _op_sem.acquire()          # Overpass IP başına 2 eş zamanlı sorgu verir: hep sırayla sor
+    try:
+        d, errs = _overpass(q)
+    finally:
+        _op_sem.release()
+    if d is None:
+        if c:                 # süresi geçmiş de olsa aynı alanın önbelleği varsa onu ver
+            return c[1]
+        raise RuntimeError("OSM sunucuları şu an yoğun, birkaç dakika sonra otomatik tekrar denenecek (" + "; ".join(errs[:3]) + ")")
+    return _osm_finish(kind, key, d)
+
+
+def _overpass(q):
     errs, d = [], None
     order = sorted(OVERPASS, key=lambda u: _op_bad.get(u, 0))          # en son sorunsuz olan önce
     for url in order:
@@ -212,17 +227,20 @@ def osm(kind, s, w, n, e):
                 d = parse_json(r.read())
             if "elements" not in d:
                 raise ValueError(d.get("remark") or "beklenmeyen yanıt")
+            if d.get("remark") and not d["elements"]:          # "runtime error: Query timed out" vb.
+                raise ValueError(d["remark"][:80])
             _op_bad.pop(url, None)
             break
         except Exception as ex:
             code = getattr(ex, "code", None)
             _op_bad[url] = time.time() + (120 if code == 429 else 300)
-            errs.append(f"{url.split('/')[2]}: {'HTTP ' + str(code) if code else str(ex)[:80]}")
+            msg = "zaman aşımı" if "10060" in str(ex) or "timed out" in str(ex) else str(ex)[:70]
+            errs.append(f"{url.split('/')[2]}: {'HTTP ' + str(code) if code else msg}")
             d = None
-    if d is None:
-        if c:                 # süresi geçmiş de olsa aynı alanın önbelleği varsa onu ver
-            return c[1]
-        raise RuntimeError("OSM sunucuları şu an yoğun, 2-5 dk sonra otomatik tekrar denenecek (" + "; ".join(errs[:2]) + ")")
+    return d, errs
+
+
+def _osm_finish(kind, key, d):
     out = []
     for x in d.get("elements", []):
         tags = x.get("tags") or {}

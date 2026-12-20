@@ -319,10 +319,26 @@ BRIEF = Brief(SETTINGS, STORE.localized, brief_extra)
 
 
 # ================================================================ HTTP
+class Sunucu(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        import sys
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return                              # tarayıcı bağlantıyı kapattı: konsolu kirletme
+        super().handle_error(request, client_address)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def _send(self, code, body, ctype, cache="no-store"):
+        try:
+            self._send_raw(code, body, ctype, cache)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            self.close_connection = True       # tarayıcı isteği iptal etti (sayfa yenilendi vb.): sorun değil
+
+    def _send_raw(self, code, body, ctype, cache):
         gz = len(body) > 1400 and "gzip" in (self.headers.get("Accept-Encoding") or "") and (
             ctype.startswith(("application/json", "text/", "application/geo")))
         if gz:
@@ -469,7 +485,7 @@ def main():
     port = int(os.environ.get("PORT", SETTINGS.get("port") or 8765))
     url = f"http://localhost:{port}"
     host = "0.0.0.0" if SETTINGS.get("lan_erisimi") else "127.0.0.1"
-    srv = ThreadingHTTPServer((host, port), Handler)
+    srv = Sunucu((host, port), Handler)
     srv.daemon_threads = True
     print("=" * 60)
     print("  DUNYA NABZI · OSINT   ->  ", url)
