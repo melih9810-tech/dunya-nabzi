@@ -1,0 +1,21 @@
+# kişisel ayarlar ve anahtarlar — ASLA yükleme
+ayarlar.json
+
+# çalışırken oluşan veriler
+ceviri_onbellek.json
+ceviri_onbellek.json.tmp
+veri/arsiv.db
+veri/arsiv.db-*
+veri/onbellek/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# sistem / editör
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

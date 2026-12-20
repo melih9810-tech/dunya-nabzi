@@ -1,0 +1,21 @@
+{
+  "_aciklama": "OpenSky: opensky-network.org > Account > API Client (bos = anonim). Gemiler: aisstream.io > API Keys (ucretsiz). Yapay zeka ozeti: console.anthropic.com (istege bagli). Internet kesintisi: Cloudflare Radar token (istege bagli, yoksa IODA). lan_erisimi: true ise ayni agdaki telefondan http://BILGISAYAR-IP:8765",
+  "opensky_client_id": "",
+  "opensky_client_secret": "",
+  "aisstream_api_key": "",
+  "anthropic_api_key": "",
+  "anthropic_model": "claude-haiku-5-5",
+  "cloudflare_radar_token": "",
+  "telegram_kanallari": [
+    "ClashReport",
+    "Middle_East_Spectator",
+    "DeepStateUA",
+    "rybar",
+    "intelslava",
+    "QudsNen",
+    "AJENews_Official",
+    "warmonitors"
+  ],
+  "lan_erisimi": false,
+  "port": 8765
+}

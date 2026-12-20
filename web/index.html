@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#02050a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<title>Dünya Nabzı · OSINT</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/maplibre-gl.js"></script>
+</head>
+<body>
+<div id="globe"></div>
+<div id="map2d" hidden></div>
+<div id="vignette"></div>
+<div id="reticle"><i></i></div>
+
+<header id="top">
+  <div class="brand"><span class="logo"><i></i></span><b>DÜNYA NABZI</b><span class="slash">//</span><span class="tag">OSINT KONSOLU</span></div>
+  <nav id="ws" aria-label="Çalışma alanı"></nav>
+  <div class="clocks">
+    <div><span>UTC</span><b id="utc">--:--:--</b></div>
+    <div><span>TSİ</span><b id="loc">--:--:--</b></div>
+  </div>
+  <div class="idx" title="Son 24 saatteki çatışma ve afet olaylarının şiddet puanlarından hesaplanır">
+    <span>KÜRESEL GERİLİM</span>
+    <div class="gauge"><i id="gbar"></i></div>
+    <b id="gval">--</b><em id="glbl"></em>
+  </div>
+  <div id="leds"></div>
+  <button class="viewbtn" id="viewbtn" title="2D / 3D görünüm (V)">2D / <b>3D</b></button>
+  <div class="lang" id="lang"><button data-l="tr" class="on">TR</button><button data-l="en">EN</button></div>
+  <button id="refresh" class="icon" title="Şimdi yenile (R)" aria-label="Yenile">⟳</button>
+</header>
+
+<nav id="left">
+  <section><h3>Durum brifingi</h3><div id="brief" class="brief"><p>Hazırlanıyor…</p></div></section>
+  <section><h3>Durum özeti <b id="kpitime"></b></h3><div id="kpi"></div></section>
+  <section><h3>İzleme & alarmlar</h3>
+    <div class="wform"><select id="wk" aria-label="Tür"><option value="ac">Uçak</option><option value="ship">Gemi</option><option value="news">Haber</option></select><input id="wq" placeholder="TC-JRA, RCH, MMSI, 'Gazze'…"><button id="wadd">+</button></div>
+    <button id="zadd" class="zadd">◎ Ekran merkezine alarm bölgesi kur</button>
+    <div id="watchlist"></div>
+    <button id="notifbtn" class="zadd" hidden>🔔 Masaüstü bildirimlerine izin ver</button>
+  </section>
+  <section><h3>Katmanlar</h3><div id="layers"></div></section>
+  <section><h3>Harita modu</h3><div class="seg" id="modes"></div></section>
+  <section><h3>Zaman aralığı</h3><div class="seg" id="spans"></div></section>
+  <section><h3>Min. şiddet <b id="minsevv">0</b></h3><input type="range" id="minsev" min="0" max="90" step="5" value="0"></section>
+  <section><h3>Sıcak noktalar</h3><div id="hot"></div></section>
+  <section><h3>Bölgeye git</h3><div id="regions"></div></section>
+</nav>
+
+<aside id="right">
+  <div class="tabs" id="tabs">
+    <button data-tab="feed" class="on">Akış <em id="nfeed"></em></button>
+    <button data-tab="pins">Takip <em id="npins"></em><em id="nalert" class="na"></em></button>
+    <button data-tab="air">Hava <em id="nair"></em></button>
+    <button data-tab="sea">Deniz <em id="nsea"></em></button>
+  </div>
+  <div class="search"><input id="q" placeholder="Ara: Gaza, M5, Sudan…   ( / )" autocomplete="off"><div id="chips"></div></div>
+  <div id="list" class="list"></div>
+  <div class="foot"><span id="shown"></span><button id="csv">CSV</button><button id="json">JSON</button></div>
+</aside>
+
+<div id="ncards" aria-live="polite"></div>
+<section id="detail" hidden><button class="x" id="dclose" aria-label="Kapat">×</button><div id="dbody"></div></section>
+
+<div id="hudpos"></div>
+<div id="ticker"><b>SON DAKİKA</b><div class="tk"><span id="tick"></span></div></div>
+<footer id="timeline"><div class="tlhead"><span>OLAY ZAMAN ÇİZELGESİ · SAATLİK <button id="tlplay" class="tlplay">▶ Oynat</button></span><span id="tlsel"></span></div><canvas id="tl"></canvas><div id="tltip"></div></footer>
+<div id="toast"></div>
+<div id="tip"></div>
+<div id="srcpop" hidden></div>
+<div id="perf" hidden><span id="perfmsg"></span> Akıcı kullanım için hafif <b>2D haritaya</b> geçebilirsin (istediğin zaman üstteki 2D/3D düğmesiyle dönebilirsin).<button id="perfyes">2D'ye geç</button><button id="perfno">Kapat</button></div>
+
+<div id="boot">
+  <div class="bootbox">
+    <b>DÜNYA NABZI // OSINT</b>
+    <pre id="bootlog">&gt; sistem başlatılıyor…</pre>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
