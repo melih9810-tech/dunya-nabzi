@@ -19,7 +19,7 @@ from email.utils import parsedate_to_datetime
 
 from yerler import locate
 
-UA = {"User-Agent": "Mozilla/5.0 (DunyaNabzi-OSINT/2.0)"}
+UA = {"User-Agent": "Mozilla/5.0 (compatible; DunyaNabzi-OSINT/2.1; +https://github.com/melih9810-tech/dunya-nabzi)"}
 NEWS_MAX_AGE_H = 72
 
 
@@ -352,7 +352,7 @@ _last_call = {}
 _throttle_lock = threading.Lock()
 
 
-def polite_get(name, url, gap=1.1, timeout=12):
+def polite_get(name, url, gap=2.5, timeout=12):
     """Saglayici basina en az `gap` saniye aralikla istek (ucretsiz API kurallarina uyum)."""
     while True:
         with _throttle_lock:

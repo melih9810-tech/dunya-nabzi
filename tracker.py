@@ -4,7 +4,7 @@ Uçak takipçisi: tüm uçakların güncel durumunu sunucuda tutar, tarayıcıya
 Veri akışı:
   • Bölge tarayıcıları  – her ADS-B ağı için ayrı iş parçacığı. Kullanıcının baktığı bölge ~780 km'lik
                            döşemelere bölünür; merkez ~4 sn'de, kenarlar ~15 sn'de bir yenilenir.
-  • Askerî / acil       – 45 sn'de bir dünya genelinde askerî uçaklar ve 7500/7600/7700.
+  • Askerî / acil       – 60 sn'de bir dünya genelinde askerî uçaklar ve 7500/7600/7700.
   • OpenSky             – dünya geneli taban görüntü (anonim 15 dk, hesapla ~100 sn).
 """
 import math
@@ -44,7 +44,7 @@ class Tracker:
         self.inflight = set()
         self.status = {}
         self.emerg = []
-        self.prov = {p["name"]: {"cfg": p, "backoff": 0, "ok": 0, "err": 0, "last_err": "", "last_ok": 0} for p in K.READSB}
+        self.prov = {p["name"]: {"cfg": p, "backoff": 0, "ok": 0, "err": 0, "last_err": "", "last_ok": 0, "strikes": 0} for p in K.READSB}
 
     # ------------------------------------------------------------ durum
     def upsert(self, rows):
@@ -134,10 +134,11 @@ class Tracker:
         with self.lock:
             for la, lo, d in self.tiles():
                 k = (prov, la, lo)
-                if k in self.inflight:
+                if any((q, la, lo) in self.inflight for q in self.prov):
                     continue
-                interval = 5 + d / 120
-                s = (now - self.tiles_last.get(k, 0)) / interval
+                interval = 8 + d / 90
+                last = max(self.tiles_last.get((q, la, lo), 0) for q in self.prov)
+                s = (now - last) / interval
                 if s > 1 and s > score:
                     best, score = k, s
             if best:
@@ -155,10 +156,23 @@ class Tracker:
 
     # ------------------------------------------------------------ iş parçacıkları
     def _err(self, p, e):
+        """Ücretsiz ağlara saygılı bekleme: 429'da artan süre, 403'te (geçici engel) uzun mola."""
         p["err"] += 1
         p["last_err"] = f"{e.__class__.__name__}: {e}"[:160]
         code = getattr(e, "code", None)
-        p["backoff"] = time.time() + (60 if code == 429 else 20 if code else 10)
+        p["strikes"] = p.get("strikes", 0) + 1
+        if code == 403:
+            wait = 30 * 60
+        elif code == 429:
+            ra = 0
+            try:
+                ra = int(e.headers.get("Retry-After") or 0)
+            except Exception:
+                pass
+            wait = max(ra, min(15 * 60, 60 * 2 ** min(p["strikes"] - 1, 4)))
+        else:
+            wait = min(5 * 60, 10 * p["strikes"])
+        p["backoff"] = time.time() + wait
 
     def sweeper(self, name):
         p = self.prov[name]
@@ -177,6 +191,7 @@ class Tracker:
                     self.tiles_last[tile] = time.time()
                 p["ok"] += 1
                 p["last_ok"] = time.time()
+                p["strikes"] = 0
             except Exception as e:
                 self._err(p, e)
             finally:
@@ -196,21 +211,26 @@ class Tracker:
                     continue
                 try:
                     rows = K.readsb_rows(name, p["cfg"]["mil"], True)
-                    for sq in K.SQUAWK:
+                    sq = list(K.SQUAWK)[i % len(K.SQUAWK)]
+                    try:
                         rows += K.readsb_rows(name, p["cfg"]["sqk"].format(sq))
+                    except Exception:
+                        pass
                     self.upsert(rows)
                     with self.lock:
                         em = list({r[0]: self.ac.get(r[0], r) for r in rows if r[9] == 2}.values())
                     self.emerg = K.emergency_events(em)
-                    self.status["ADS-B askerî"] = {"ok": True, "n": len(rows), "via": name, "last_ok": time.time(), "every": 45}
+                    self.status["ADS-B askerî"] = {"ok": True, "n": len(rows), "via": name, "last_ok": time.time(), "every": 60}
                     done = True
                     break
                 except Exception as e:
                     self._err(p, e)
             if not done:
-                self.status["ADS-B askerî"] = {"ok": False, "err": "Tüm ADS-B ağları hata verdi", "every": 45}
+                waits = [int(self.prov[n]["backoff"] - time.time()) for n in names]
+                self.status["ADS-B askerî"] = {"ok": False, "every": 60,
+                                              "err": "Ağlar şu an istek sınırında; en geç " + str(max(1, min(waits) // 60 + 1)) + " dk içinde tekrar denenecek"}
             i += 1
-            time.sleep(max(5, 45 - (time.time() - t0)))
+            time.sleep(max(10, 60 - (time.time() - t0)))
 
     def opensky_loop(self):
         cid = self.settings.get("opensky_client_id") or None
